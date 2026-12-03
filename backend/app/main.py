@@ -1,3 +1,4 @@
+﻿import os
 from datetime import datetime, timedelta
 from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,8 +12,24 @@ from .services import classify, severity_for, recommend_assignment, sla_risk, ma
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="IntelliDesk AI API", version="1.0.0",
               description="Local-first AI complaint ticketing MVP")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173","http://127.0.0.1:5173"],
-                   allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+allowed_origins += [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("startup")
 def startup():
@@ -174,3 +191,4 @@ def analytics(db: Session = Depends(get_db)):
             "high_risk":risk_count,"by_severity":by_severity,
             "by_category":[{"name":k,"value":v} for k,v in sorted(by_category.items(),key=lambda x:-x[1])],
             "recent":[ticket_dict(t) for t in sorted(tickets,key=lambda x:x.created_at,reverse=True)[:6]]}
+
